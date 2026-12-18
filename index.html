@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Routinen &amp; Habit Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF9F6',
+            paper: '#FFFFFF',
+            sage: {
+              50: '#F4F6F3',
+              100: '#E6ECE4',
+              200: '#CAD2C5',
+              400: '#84A98C',
+              600: '#52796F',
+              700: '#354F52',
+              900: '#2F3E46',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            serif: ['Fraunces', 'Georgia', 'serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-cream: #faf9f6;
+      --sage-main: #52796f;
+      --sage-soft: #84a98c;
+      --ink: #2f3e46;
+    }
+
+    body {
+      background-color: var(--bg-cream);
+      color: var(--ink);
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    h1, h2, .brand-serif {
+      font-family: 'Fraunces', Georgia, serif;
+    }
+
+    /* Touch- & Pen-freundliche Abhak-Kreise */
+    .habit-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      border: 2px solid #84a98c;
+      background-color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.16s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .habit-circle:hover {
+      border-color: #52796f;
+      background-color: #f4f6f3;
+      transform: scale(1.04);
+    }
+
+    .habit-circle.checked {
+      background-color: #52796f;
+      border-color: #52796f;
+      color: #ffffff;
+    }
+
+    .habit-circle.today-ring {
+      box-shadow: 0 0 0 3px rgba(82, 121, 111, 0.16);
+    }
+
+    /* Sanfte Scrollbar für Tabellen auf Tablets/Desktop */
+    .table-wrap::-webkit-scrollbar {
+      height: 8px;
+    }
+    .table-wrap::-webkit-scrollbar-thumb {
+      background: #cad2c5;
+      border-radius: 9999px;
+    }
+
+    /* Druck- & Goodnotes-Export-Stylesheet */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #2f3e46 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-banner {
+        display: block !important;
+      }
+      .card-shadow {
+        box-shadow: none !important;
+        border: 1px solid #cad2c5 !important;
+      }
+      .page-break-avoid {
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Toast / Status-Meldung (Ersatz für alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-sm rounded-2xl bg-sage-900 text-white px-4 py-3 text-sm shadow-lg flex items-center gap-2.5">
+      <span id="toastText">Gespeichert</span>
+    </div>
+
+    <!-- Header -->
+    <header class="mb-6 pb-5 border-b-2 border-sage-600 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.16em] text-sage-600 mb-1">
+          Achtsamer Alltag &amp; Persönliche Entwicklung
+        </p>
+        <h1 class="text-2xl sm:text-3xl font-bold text-sage-900 tracking-tight">
+          Routinen &amp; Habit Tracker
+        </h1>
+        <p class="text-sm text-sage-700 mt-1">
+          Starte klein – lieber eine Routine beständig durchziehen als zu viele auf einmal.
+        </p>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="no-print flex flex-wrap items-center gap-2" aria-label="Hauptnavigation">
+        <button data-tab="overview" class="nav-tab px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Übersicht
+        </button>
+        <button data-tab="routines" class="nav-tab px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Routinen
+        </button>
+        <button data-tab="categories" class="nav-tab px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Kategorien
+        </button>
+        <button data-tab="reflection" class="nav-tab px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Reflexion
+        </button>
+        <button data-tab="backup" class="nav-tab px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer">
+          Backup &amp; Druck
+        </button>
+      </nav>
+    </header>
+
+    <!-- Print-Hinweis (nur beim Drucken sichtbar) -->
+    <div class="print-only-banner hidden mb-4 p-3 rounded-xl border border-sage-200 bg-sage-50 text-xs text-sage-700">
+      Exportiert aus dem Routinen &amp; Habit Tracker – ideal zum Import in Goodnotes.
+    </div>
+
+    <!-- KPI-Leiste -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+      <div class="card-shadow bg-paper rounded-2xl border border-sage-200 p-4">
+        <div class="flex items-center justify-between text-xs font-medium text-sage-600 mb-1">
+          <span>Heute erledigt</span>
+          <span id="todayDateLabel"></span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpiTodayCount" class="text-2xl font-bold text-sage-900">0 / 0</span>
+          <span id="kpiTodayPct" class="text-xs font-semibold text-sage-600">0%</span>
+        </div>
+        <div class="w-full h-2 bg-sage-100 rounded-full mt-3 overflow-hidden">
+          <div id="kpiTodayBar" class="h-full bg-sage-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="card-shadow bg-paper rounded-2xl border border-sage-200 p-4">
+        <div class="flex items-center justify-between text-xs font-medium text-sage-600 mb-1">
+          <span>Wochenfortschritt</span>
+          <span id="kpiWeekRange"></span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpiWeekPct" class="text-2xl font-bold text-sage-900">0%</span>
+          <span id="kpiWeekChecks" class="text-xs text-sage-700">0 Check-ins</span>
+        </div>
+        <div class="w-full h-2 bg-sage-100 rounded-full mt-3 overflow-hidden">
+          <div id="kpiWeekBar" class="h-full bg-sage-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="card-shadow bg-paper rounded-2xl border border-sage-200 p-4">
+        <div class="flex items-center justify-between text-xs font-medium text-sage-600 mb-1">
+          <span>Aktiver Streak</span>
+          <span>Tage in Folge</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpiStreak" class="text-2xl font-bold text-sage-900">0 Tage</span>
+          <span class="text-xs text-sage-700">mit ≥ 1 Routine</span>
+        </div>
+        <p class="text-xs text-sage-700 mt-3">Konstanz schlägt Perfektion.</p>
+      </div>
+
+      <div class="card-shadow bg-paper rounded-2xl border border-sage-200 p-4">
+        <div class="flex items-center justify-between text-xs font-medium text-sage-600 mb-1">
+          <span>Wochenziele erreicht</span>
+          <span>Aktive Routinen</span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpiGoalsMet" class="text-2xl font-bold text-sage-900">0 / 0</span>
+          <span id="kpiActiveCount" class="text-xs text-sage-700">0 aktiv</span>
+        </div>
+        <p class="text-xs text-sage-700 mt-3">Basierend auf deiner Ziel-Häufigkeit.</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: ÜBERSICHT -->
+    <main id="tab-overview" class="tab-panel space-y-6">
+      <!-- Filter- & Wochensteuerungs-Leiste -->
+      <section class="no-print card-shadow bg-paper rounded-2xl border border-sage-200 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="prevWeekBtn" class="px-3.5 py-2 rounded-xl border border-sage-200 bg-sage-50 hover:bg-sage-100 text-sm font-medium text-sage-900 transition cursor-pointer">
+              ← Vorherige
+            </button>
+            <button id="thisWeekBtn" class="px-3.5 py-2 rounded-xl border border-sage-200 bg-white hover:bg-sage-50 text-sm font-medium text-sage-700 transition cursor-pointer">
+              Diese Woche
+            </button>
+            <button id="nextWeekBtn" class="px-3.5 py-2 rounded-xl border border-sage-200 bg-sage-50 hover:bg-sage-100 text-sm font-medium text-sage-900 transition cursor-pointer">
+              Nächste →
+            </button>
+            <span id="weekTitleLabel" class="ml-2 text-sm font-semibold text-sage-900"></span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-medium text-sage-600 mr-1">Gruppieren nach:</span>
+            <button data-group="timeOfDay" class="group-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+              Tagesstruktur / Anker
+            </button>
+            <button data-group="category" class="group-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+              Kategorie
+            </button>
+            <button data-group="flat" class="group-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+              Alle in einer Liste
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col lg:flex-row lg:items-center gap-3 pt-3 border-t border-sage-100">
+          <!-- Kategorie-Filter -->
+          <div class="flex flex-wrap items-center gap-1.5 flex-1" id="categoryFilterChips"></div>
+
+          <!-- Tageszeit-Filter -->
+          <div class="flex flex-wrap items-center gap-1.5" id="timeFilterChips"></div>
+        </div>
+      </section>
+
+      <!-- Gruppierte Routinen-Tracker -->
+      <section id="overviewGroupsContainer" class="space-y-5"></section>
+    </main>
+
+    <!-- TAB 2: ROUTINEN VERWALTEN -->
+    <section id="tab-routines" class="tab-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-paper rounded-2xl border border-sage-200 p-5 card-shadow">
+        <div>
+          <h2 class="text-xl font-bold text-sage-900">Routinen verwalten</h2>
+          <p class="text-sm text-sage-700 mt-0.5">
+            Lege neue Routinen an, passe Ziel-Häufigkeiten oder Anker an oder pausiere einzelne Gewohnheiten.
+          </p>
+        </div>
+        <button id="openNewRoutineBtn" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition cursor-pointer shrink-0">
+          + Neue Routine
+        </button>
+      </div>
+
+      <div id="routinesListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB 3: KATEGORIEN VERWALTEN -->
+    <section id="tab-categories" class="tab-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-paper rounded-2xl border border-sage-200 p-5 card-shadow">
+        <div>
+          <h2 class="text-xl font-bold text-sage-900">Kategorien verwalten</h2>
+          <p class="text-sm text-sage-700 mt-0.5">
+            Gestalte deine Lebensbereiche individuell mit Emoji und ruhiger Naturfarbe.
+          </p>
+        </div>
+        <button id="openNewCategoryBtn" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition cursor-pointer shrink-0">
+          + Neue Kategorie
+        </button>
+      </div>
+
+      <div id="categoriesListContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 4: WÖCHENTLICHE REFLEXION -->
+    <section id="tab-reflection" class="tab-panel hidden space-y-5">
+      <div class="bg-paper rounded-2xl border border-sage-200 p-5 sm:p-6 card-shadow">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-sage-100 mb-5">
+          <div>
+            <h2 class="text-xl font-bold text-sage-900">Wöchentliche Reflexion</h2>
+            <p class="text-sm text-sage-700 mt-0.5">
+              Nimm dir am Ende der Woche fünf Minuten Zeit. Deine Einträge werden automatisch für die gewählte Woche gespeichert.
+            </p>
+          </div>
+          <span id="reflectionWeekBadge" class="px-3 py-1.5 rounded-xl bg-sage-50 border border-sage-200 text-xs font-semibold text-sage-700"></span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div>
+            <label for="reflGood" class="block text-sm font-semibold text-sage-900 mb-1.5">
+              Was lief diese Woche richtig gut?
+            </label>
+            <textarea id="reflGood" rows="5" placeholder="z. B. Morgendliches Wasser und EFT haben mich ruhig in den Tag starten lassen..." class="w-full rounded-xl border border-sage-200 bg-cream px-3.5 py-2.5 text-sm text-sage-900 focus:outline-none focus:border-sage-600"></textarea>
+          </div>
+
+          <div>
+            <label for="reflBlocker" class="block text-sm font-semibold text-sage-900 mb-1.5">
+              Wo hat es gehakt – und warum?
+            </label>
+            <textarea id="reflBlocker" rows="5" placeholder="z. B. Am Donnerstag zu wenig Zeit, Spaziergang zu spät geplant..." class="w-full rounded-xl border border-sage-200 bg-cream px-3.5 py-2.5 text-sm text-sage-900 focus:outline-none focus:border-sage-600"></textarea>
+          </div>
+
+          <div>
+            <label for="reflAdjust" class="block text-sm font-semibold text-sage-900 mb-1.5">
+              Was passe ich für nächste Woche an?
+            </label>
+            <textarea id="reflAdjust" rows="5" placeholder="z. B. Dauer verkürzen, Routine an einen anderen Anker koppeln..." class="w-full rounded-xl border border-sage-200 bg-cream px-3.5 py-2.5 text-sm text-sage-900 focus:outline-none focus:border-sage-600"></textarea>
+          </div>
+
+          <div>
+            <label for="reflProud" class="block text-sm font-semibold text-sage-900 mb-1.5">
+              Worauf bin ich stolz?
+            </label>
+            <textarea id="reflProud" rows="5" placeholder="Dein persönlicher Meilenstein oder Moment der Selbstfürsorge..." class="w-full rounded-xl border border-sage-200 bg-cream px-3.5 py-2.5 text-sm text-sage-900 focus:outline-none focus:border-sage-600"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: BACKUP & DRUCK -->
+    <section id="tab-backup" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="bg-paper rounded-2xl border border-sage-200 p-5 card-shadow space-y-3">
+          <h2 class="text-lg font-bold text-sage-900">JSON-Backup &amp; Import</h2>
+          <p class="text-sm text-sage-700">
+            Alle Kategorien, Routinen, Check-ins und Reflexionen werden automatisch im Browser (<code class="text-xs bg-sage-50 px-1.5 py-0.5 rounded">localStorage</code>) gespeichert. Exportiere regelmäßig eine Sicherung.
+          </p>
+          <div class="flex flex-wrap gap-2.5 pt-2">
+            <button id="exportJsonBtn" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition cursor-pointer">
+              JSON exportieren
+            </button>
+            <label class="px-4 py-2.5 rounded-xl border border-sage-200 bg-sage-50 hover:bg-sage-100 text-sage-900 text-sm font-semibold transition cursor-pointer">
+              JSON importieren
+              <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-paper rounded-2xl border border-sage-200 p-5 card-shadow space-y-3">
+          <h2 class="text-lg font-bold text-sage-900">Drucken &amp; Goodnotes-Export</h2>
+          <p class="text-sm text-sage-700">
+            Über den Druckdialog kannst du die aktuelle Wochenansicht als PDF speichern und anschließend direkt in Goodnotes importieren.
+          </p>
+          <div class="flex flex-wrap gap-2.5 pt-2">
+            <button id="printBtn" class="px-4 py-2.5 rounded-xl bg-sage-700 hover:bg-sage-900 text-white text-sm font-semibold transition cursor-pointer">
+              Als PDF drucken / exportieren
+            </button>
+            <button id="resetDemoBtn" class="px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold transition cursor-pointer">
+              Beispiel-Daten wiederherstellen
+            </button>
+          </div>
+          <div id="resetConfirmBar" class="hidden pt-2 flex items-center gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <span>Wirklich alle Daten auf die Vorlage zurücksetzen?</span>
+            <button id="confirmResetBtn" class="px-2.5 py-1 rounded-lg bg-amber-800 text-white font-semibold cursor-pointer">Ja, zurücksetzen</button>
+            <button id="cancelResetBtn" class="px-2.5 py-1 rounded-lg border border-amber-300 bg-white font-semibold cursor-pointer">Abbrechen</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: ROUTINE ANLEGEN / BEARBEITEN -->
+  <div id="routineModal" class="fixed inset-0 z-40 hidden bg-sage-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-paper rounded-2xl border border-sage-200 max-w-lg w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-sage-100 pb-3">
+        <h3 id="routineModalTitle" class="text-lg font-bold text-sage-900">Neue Routine</h3>
+        <button id="closeRoutineModalBtn" class="text-sage-600 hover:text-sage-900 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form id="routineForm" class="space-y-3.5">
+        <input type="hidden" id="routineId" />
+        <div>
+          <label for="routineTitle" class="block text-xs font-semibold text-sage-700 mb-1">Titel *</label>
+          <input id="routineTitle" type="text" required placeholder="z. B. 5 Min. EFT-Klopfrunde" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="routineCategory" class="block text-xs font-semibold text-sage-700 mb-1">Kategorie</label>
+            <select id="routineCategory" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600"></select>
+          </div>
+          <div>
+            <label for="routineTimeOfDay" class="block text-xs font-semibold text-sage-700 mb-1">Idealzeitpunkt / Anker</label>
+            <select id="routineTimeOfDay" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600">
+              <option value="Morgens">Morgens</option>
+              <option value="Mittags">Mittags</option>
+              <option value="Abends">Abends</option>
+              <option value="Flexibel">Flexibel</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="routineGoal" class="block text-xs font-semibold text-sage-700 mb-1">Ziel-Häufigkeit / Woche</label>
+            <input id="routineGoal" type="number" min="1" max="7" value="5" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600" />
+          </div>
+          <div>
+            <label for="routineDuration" class="block text-xs font-semibold text-sage-700 mb-1">Dauer</label>
+            <input id="routineDuration" type="text" placeholder="z. B. 5–10 Min." class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600" />
+          </div>
+        </div>
+        <div>
+          <label for="routineNote" class="block text-xs font-semibold text-sage-700 mb-1">Notiz / Anker-Tipp</label>
+          <textarea id="routineNote" rows="2" placeholder="z. B. Direkt nach dem Kaffeekochen oder vor dem Einschlafen" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelRoutineModalBtn" class="px-4 py-2 rounded-xl border border-sage-200 text-sm font-medium text-sage-700 hover:bg-sage-50 cursor-pointer">Abbrechen</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold cursor-pointer">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: KATEGORIE ANLEGEN / BEARBEITEN -->
+  <div id="categoryModal" class="fixed inset-0 z-40 hidden bg-sage-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-paper rounded-2xl border border-sage-200 max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-sage-100 pb-3">
+        <h3 id="categoryModalTitle" class="text-lg font-bold text-sage-900">Neue Kategorie</h3>
+        <button id="closeCategoryModalBtn" class="text-sage-600 hover:text-sage-900 text-xl leading-none cursor-pointer">&times;</button>
+      </div>
+      <form id="categoryForm" class="space-y-3.5">
+        <input type="hidden" id="categoryId" />
+        <div>
+          <label for="categoryName" class="block text-xs font-semibold text-sage-700 mb-1">Name *</label>
+          <input id="categoryName" type="text" required placeholder="z. B. Achtsamkeit" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm focus:outline-none focus:border-sage-600" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="categoryIcon" class="block text-xs font-semibold text-sage-700 mb-1">Emoji / Icon</label>
+            <input id="categoryIcon" type="text" maxlength="4" value="🌿" class="w-full rounded-xl border border-sage-200 bg-cream px-3 py-2 text-sm text-center focus:outline-none focus:border-sage-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sage-700 mb-1">Farbe (Naturpalette)</label>
+            <div id="colorPalette" class="flex flex-wrap gap-1.5 pt-1"></div>
+            <input type="hidden" id="categoryColor" value="#52796F" />
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancelCategoryModalBtn" class="px-4 py-2 rounded-xl border border-sage-200 text-sm font-medium text-sage-700 hover:bg-sage-50 cursor-pointer">Abbrechen</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold cursor-pointer">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'routinen_habit_tracker_v1';
+
+      const PALETTE = [
+        '#52796F', // Salbeigrün
+        '#84A98C', // Helles Salbei
+        '#6B8E7B', // Eukalyptus
+        '#9C8976', // Warmer Sand
+        '#7D8B99', // Nebelblau
+        '#B07D62', // Terrakotta
+      ];
+
+      const TIME_SLOTS = ['Morgens', 'Mittags', 'Abends', 'Flexibel'];
+      const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+      const DEFAULT_DATA = {
+        categories: [
+          { id: 'cat-health', name: 'Aktivität / Gesundheit', icon: '🌿', color: '#52796F' },
+          { id: 'cat-eft', name: 'EFT (Klopfakupressur)', icon: '✨', color: '#6B8E7B' },
+          { id: 'cat-manifest', name: 'Manifestieren', icon: '🌙', color: '#9C8976' },
+          { id: 'cat-edu', name: 'Weiterbildung', icon: '📚', color: '#7D8B99' },
+          { id: 'cat-other', name: 'Sonstiges', icon: '🪷', color: '#B07D62' },
+        ],
+        routines: [
+          {
+            id: 'r-water',
+            title: '1 großes Glas Wasser direkt nach dem Aufstehen',
+            categoryId: 'cat-health',
+            goalPerWeek: 7,
+            timeOfDay: 'Morgens',
+            duration: '1 Min.',
+            note: 'Anker: Direkt nach dem Aufstehen / beim Kaffeekochen',
+            active: true,
+          },
+          {
+            id: 'r-eft-am',
+            title: 'EFT-Klopfrunde für Fokus, Klarheit & Energie',
+            categoryId: 'cat-eft',
+            goalPerWeek: 5,
+            timeOfDay: 'Morgens',
+            duration: '5–10 Min.',
+            note: 'Sanfte Zentrierung vor dem Start in den Tag',
+            active: true,
+          },
+          {
+            id: 'r-manifest',
+            title: 'Dankbarkeits-Journaling (3 konkrete Punkte)',
+            categoryId: 'cat-manifest',
+            goalPerWeek: 7,
+            timeOfDay: 'Morgens',
+            duration: '5 Min.',
+            note: 'Kurz notieren, wofür heute Raum entsteht',
+            active: true,
+          },
+          {
+            id: 'r-walk',
+            title: 'Zügiger Spaziergang an der frischen Luft',
+            categoryId: 'cat-health',
+            goalPerWeek: 5,
+            timeOfDay: 'Mittags',
+            duration: '20–30 Min.',
+            note: 'Anker: Nach dem Mittagessen ohne Smartphone',
+            active: true,
+          },
+          {
+            id: 'r-stretch',
+            title: 'Sanftes Dehnen & Mobility',
+            categoryId: 'cat-health',
+            goalPerWeek: 4,
+            timeOfDay: 'Abends',
+            duration: '10 Min.',
+            note: 'Körperliche Spannungen lösen',
+            active: true,
+          },
+          {
+            id: 'r-eft-pm',
+            title: 'EFT-Sequenz zum Stress- & Spannungsabbau',
+            categoryId: 'cat-eft',
+            goalPerWeek: 3,
+            timeOfDay: 'Abends',
+            duration: '5–10 Min.',
+            note: 'Für einen ruhigen Übergang in die Nacht',
+            active: true,
+          },
+          {
+            id: 'r-read',
+            title: 'Fachbuch oder inspirierendes Sachbuch lesen',
+            categoryId: 'cat-edu',
+            goalPerWeek: 5,
+            timeOfDay: 'Flexibel',
+            duration: '15–20 Min.',
+            note: 'Gedrucktes Buch statt Bildschirm',
+            active: true,
+          },
+          {
+            id: 'r-visual',
+            title: 'Zukunftsvisualisierung & Affirmationen',
+            categoryId: 'cat-manifest',
+            goalPerWeek: 5,
+            timeOfDay: 'Flexibel',
+            duration: '5 Min.',
+            note: 'Bewusst verinnerlichen',
+            active: true,
+          },
+        ],
+        checkins: {}, // Format: { "YYYY-MM-DD": { [routineId]: true } }
+        reflections: {}, // Format: { "YYYY-MM-DD (Mo)": { good, blocker, adjust, proud } }
+      };
+
+      // Datums-Helfer (lokale Zeit, ISO YYYY-MM-DD)
+      function toIsoDate(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getMonday(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        return d;
+      }
+
+      function getWeekDates(monday) {
+        return Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(monday);
+          d.setDate(monday.getDate() + i);
+          return d;
+        });
+      }
+
+      function getWeekNumber(monday) {
+        const d = new Date(Date.UTC(monday.getFullYear(), monday.getMonth(), monday.getDate()));
+        const dayNum = d.getUTCDay() || 7;
+        d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(DEFAULT_DATA);
+          const parsed = JSON.parse(raw);
+          return {
+            categories: Array.isArray(parsed.categories) ? parsed.categories : structuredClone(DEFAULT_DATA.categories),
+            routines: Array.isArray(parsed.routines) ? parsed.routines : structuredClone(DEFAULT_DATA.routines),
+            checkins: parsed.checkins && typeof parsed.checkins === 'object' ? parsed.checkins : {},
+            reflections: parsed.reflections && typeof parsed.reflections === 'object' ? parsed.reflections : {},
+          };
+        } catch (err) {
+          console.error('Fehler beim Laden:', err);
+          return structuredClone(DEFAULT_DATA);
+        }
+      }
+
+      let state = loadState();
+      let ui = {
+        activeTab: 'overview',
+        weekOffset: 0,
+        groupBy: 'timeOfDay',
+        categoryFilter: 'all',
+        timeFilter: 'all',
+      };
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          showToast('Speichern fehlgeschlagen (Speicherplatz prüfen).');
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toastText').textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function getCurrentMonday() {
+        const base = getMonday(new Date());
+        base.setDate(base.getDate() + ui.weekOffset * 7);
+        return base;
+      }
+
+      function getCategoryById(id) {
+        return state.categories.find((c) => c.id === id) || { name: 'Ohne Kategorie', icon: '•', color: '#52796F' };
+      }
+
+      function isChecked(dateIso, routineId) {
+        return Boolean(state.checkins[dateIso] && state.checkins[dateIso][routineId]);
+      }
+
+      function toggleCheckin(dateIso, routineId) {
+        if (!state.checkins[dateIso]) state.checkins[dateIso] = {};
+        state.checkins[dateIso][routineId] = !state.checkins[dateIso][routineId];
+        if (!state.checkins[dateIso][routineId]) {
+          delete state.checkins[dateIso][routineId];
+        }
+        saveState();
+        render();
+      }
+
+      function computeStreak() {
+        const activeIds = state.routines.filter((r) => r.active).map((r) => r.id);
+        if (!activeIds.length) return 0;
+        let streak = 0;
+        const cursor = new Date();
+        for (let i = 0; i < 365; i++) {
+          const iso = toIsoDate(cursor);
+          const dayMap = state.checkins[iso] || {};
+          const anyDone = activeIds.some((id) => Boolean(dayMap[id]));
+          if (anyDone) {
+            streak++;
+            cursor.setDate(cursor.getDate() - 1);
+          } else if (i === 0) {
+            // Heute noch nichts abgehakt -> gestern prüfen
+            cursor.setDate(cursor.getDate() - 1);
+          } else {
+            break;
+          }
+        }
+        return streak;
+      }
+
+      function renderKPIs(weekDates) {
+        const todayIso = toIsoDate(new Date());
+        const activeRoutines = state.routines.filter((r) => r.active);
+        const totalActive = activeRoutines.length;
+
+        const todayDone = activeRoutines.filter((r) => isChecked(todayIso, r.id)).length;
+        const todayPct = totalActive ? Math.round((todayDone / totalActive) * 100) : 0;
+
+        document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('de-DE', {
+          weekday: 'short',
+          day: '2-digit',
+          month: '2-digit',
+        });
+        document.getElementById('kpiTodayCount').textContent = `${todayDone} / ${totalActive}`;
+        document.getElementById('kpiTodayPct').textContent = `${todayPct}%`;
+        document.getElementById('kpiTodayBar').style.width = `${todayPct}%`;
+
+        let weekChecks = 0;
+        let weekTargets = 0;
+        let goalsMet = 0;
+
+        activeRoutines.forEach((r) => {
+          const count = weekDates.filter((d) => isChecked(toIsoDate(d), r.id)).length;
+          weekChecks += count;
+          const goal = Math.max(1, Number(r.goalPerWeek) || 1);
+          weekTargets += goal;
+          if (count >= goal) goalsMet++;
+        });
+
+        const weekPct = weekTargets ? Math.min(100, Math.round((weekChecks / weekTargets) * 100)) : 0;
+        const firstFmt = weekDates[0].toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+        const lastFmt = weekDates[6].toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
+
+        document.getElementById('kpiWeekRange').textContent = `${firstFmt}–${lastFmt}`;
+        document.getElementById('kpiWeekPct').textContent = `${weekPct}%`;
+        document.getElementById('kpiWeekChecks').textContent = `${weekChecks} / ${weekTargets} Check-ins`;
+        document.getElementById('kpiWeekBar').style.width = `${weekPct}%`;
+
+        document.getElementById('kpiStreak').textContent = `${computeStreak()} Tage`;
+        document.getElementById('kpiGoalsMet').textContent = `${goalsMet} / ${totalActive}`;
+        document.getElementById('kpiActiveCount').textContent = `${totalActive} aktiv`;
+      }
+
+      function renderFilters() {
+        const catContainer = document.getElementById('categoryFilterChips');
+        const allChips = [
+          { id: 'all', name: 'Alle Bereiche', icon: '✦' },
+          ...state.categories,
+        ];
+        catContainer.innerHTML = allChips
+          .map((c) => {
+            const active = ui.categoryFilter === c.id;
+            return `<button data-cat-filter="${c.id}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+              active
+                ? 'bg-sage-600 text-white border-sage-600'
+                : 'bg-cream text-sage-700 border-sage-200 hover:bg-sage-50'
+            }">${c.icon} ${escapeHtml(c.name)}</button>`;
+          })
+          .join('');
+
+        const timeContainer = document.getElementById('timeFilterChips');
+        const timeChips = ['all', ...TIME_SLOTS];
+        timeContainer.innerHTML = timeChips
+          .map((t) => {
+            const active = ui.timeFilter === t;
+            const label = t === 'all' ? 'Alle Zeiten' : t;
+            return `<button data-time-filter="${t}" class="px-3 py-1.5 rounded-xl text-xs font-medium border transition cursor-pointer ${
+              active
+                ? 'bg-sage-700 text-white border-sage-700'
+                : 'bg-cream text-sage-700 border-sage-200 hover:bg-sage-50'
+            }">${label}</button>`;
+          })
+          .join('');
+
+        document.querySelectorAll('.group-btn').forEach((btn) => {
+          const isAct = btn.dataset.group === ui.groupBy;
+          btn.className = `group-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+            isAct ? 'bg-sage-100 text-sage-900 border border-sage-400' : 'bg-cream text-sage-700 border border-sage-200 hover:bg-sage-50'
+          }`;
+        });
+      }
+
+      function getFilteredRoutines() {
+        return state.routines.filter((r) => {
+          if (!r.active) return false;
+          if (ui.categoryFilter !== 'all' && r.categoryId !== ui.categoryFilter) return false;
+          if (ui.timeFilter !== 'all' && r.timeOfDay !== ui.timeFilter) return false;
+          return true;
+        });
+      }
+
+      function renderOverview(weekDates) {
+        const monday = weekDates[0];
+        const kw = getWeekNumber(monday);
+        document.getElementById('weekTitleLabel').textContent = `KW ${kw} · ${monday.getFullYear()}`;
+
+        const filtered = getFilteredRoutines();
+        const container = document.getElementById('overviewGroupsContainer');
+
+        if (!filtered.length) {
+          container.innerHTML = `
+            <div class="bg-paper rounded-2xl border border-sage-200 p-8 text-center">
+              <p class="text-sage-700 text-sm mb-3">Für diesen Filter sind keine aktiven Routinen vorhanden.</p>
+              <button id="resetFiltersBtn" class="px-4 py-2 rounded-xl bg-sage-600 text-white text-xs font-semibold cursor-pointer">Filter zurücksetzen</button>
+            </div>`;
+          const resetBtn = document.getElementById('resetFiltersBtn');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              ui.categoryFilter = 'all';
+              ui.timeFilter = 'all';
+              render();
+            });
+          }
+          return;
+        }
+
+        let groups = [];
+        if (ui.groupBy === 'timeOfDay') {
+          groups = TIME_SLOTS.map((slot) => ({
+            key: slot,
+            title: slot === 'Morgens' ? 'Morgenroutine (Sanfter Start)' : slot === 'Mittags' ? 'Mittagspause (Energie-Reset)' : slot === 'Abends' ? 'Abendroutine (Abschalten)' : 'Flexibel im Tagesverlauf',
+            accent: '#52796F',
+            items: filtered.filter((r) => r.timeOfDay === slot),
+          })).filter((g) => g.items.length > 0);
+        } else if (ui.groupBy === 'category') {
+          groups = state.categories
+            .map((cat) => ({
+              key: cat.id,
+              title: `${cat.icon} ${cat.name}`,
+              accent: cat.color,
+              items: filtered.filter((r) => r.categoryId === cat.id),
+            }))
+            .filter((g) => g.items.length > 0);
+        } else {
+          groups = [{ key: 'all', title: 'Alle aktiven Routinen', accent: '#52796F', items: filtered }];
+        }
+
+        const todayIso = toIsoDate(new Date());
+
+        container.innerHTML = groups
+          .map((group) => {
+            const rowsHtml = group.items
+              .map((routine) => {
+                const cat = getCategoryById(routine.categoryId);
+                const doneCount = weekDates.filter((d) => isChecked(toIsoDate(d), routine.id)).length;
+                const goal = Math.max(1, Number(routine.goalPerWeek) || 1);
+                const goalMet = doneCount >= goal;
+
+                const dayCells = weekDates
+                  .map((d, idx) => {
+                    const iso = toIsoDate(d);
+                    const checked = isChecked(iso, routine.id);
+                    const isToday = iso === todayIso;
+                    return `
+                      <td class="py-2.5 px-1.5 text-center">
+                        <button
+                          type="button"
+                          data-toggle-date="${iso}"
+                          data-toggle-routine="${routine.id}"
+                          aria-label="${escapeHtml(routine.title)} am ${DAY_NAMES[idx]}"
+                          class="habit-circle ${checked ? 'checked' : ''} ${isToday ? 'today-ring' : ''}"
+                        >
+                          ${checked ? '<svg class="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4.5 10.5l3.5 3.5 7.5-7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+                        </button>
+                      </td>`;
+                  })
+                  .join('');
+
+                return `
+                  <tr class="border-t border-sage-100 hover:bg-sage-50/70 transition">
+                    <td class="py-3 px-4 min-w-[240px]">
+                      <div class="flex items-start gap-2.5">
+                        <span class="mt-0.5 text-base" title="${escapeHtml(cat.name)}">${cat.icon}</span>
+                        <div>
+                          <div class="text-sm font-semibold text-sage-900">${escapeHtml(routine.title)}</div>
+                          <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-sage-600">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sage-100 text-sage-700 font-medium">${escapeHtml(cat.name)}</span>
+                            <span>${escapeHtml(routine.timeOfDay)}</span>
+                            ${routine.duration ? `<span>· ${escapeHtml(routine.duration)}</span>` : ''}
+                          </div>
+                          ${routine.note ? `<p class="text-xs text-sage-700/80 mt-1 italic">${escapeHtml(routine.note)}</p>` : ''}
+                        </div>
+                      </div>
+                    </td>
+                    ${dayCells}
+                    <td class="py-3 px-3 text-center whitespace-nowrap">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
+                        goalMet ? 'bg-sage-600 text-white' : 'bg-sage-50 text-sage-700 border border-sage-200'
+                      }">
+                        ${doneCount} / ${goal}
+                      </span>
+                    </td>
+                  </tr>`;
+              })
+              .join('');
+
+            const headerDays = weekDates
+              .map((d, idx) => {
+                const isToday = toIsoDate(d) === todayIso;
+                return `
+                  <th class="py-2.5 px-1.5 text-center text-xs font-semibold ${
+                    isToday ? 'text-sage-900 bg-sage-100/80 rounded-t-lg' : 'text-sage-700'
+                  }">
+                    <div>${DAY_NAMES[idx]}</div>
+                    <div class="text-[11px] font-normal text-sage-600">${d.getDate()}.</div>
+                  </th>`;
+              })
+              .join('');
+
+            return `
+              <div class="card-shadow page-break-avoid bg-paper rounded-2xl border border-sage-200 overflow-hidden" style="border-left: 4px solid ${group.accent};">
+                <div class="px-4 sm:px-5 py-3.5 bg-sage-50/70 border-b border-sage-200 flex items-center justify-between">
+                  <h2 class="text-base sm:text-lg font-bold text-sage-900">${escapeHtml(group.title)}</h2>
+                  <span class="text-xs font-medium text-sage-600">${group.items.length} Routine${group.items.length === 1 ? '' : 'n'}</span>
+                </div>
+                <div class="table-wrap overflow-x-auto">
+                  <table class="w-full border-collapse">
+                    <thead>
+                      <tr class="border-b border-sage-200 bg-white">
+                        <th class="py-2.5 px-4 text-left text-xs font-semibold text-sage-700">Routine</th>
+                        ${headerDays}
+                        <th class="py-2.5 px-3 text-center text-xs font-semibold text-sage-700">Ziel</th>
+                      </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                  </table>
+                </div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      function renderRoutinesTab() {
+        const container = document.getElementById('routinesListContainer');
+        if (!state.routines.length) {
+          container.innerHTML = `<div class="col-span-full bg-paper rounded-2xl border border-sage-200 p-8 text-center text-sm text-sage-700">Noch keine Routinen angelegt.</div>`;
+          return;
+        }
+        container.innerHTML = state.routines
+          .map((r) => {
+            const cat = getCategoryById(r.categoryId);
+            return `
+              <div class="bg-paper rounded-2xl border border-sage-200 p-4 sm:p-5 card-shadow flex flex-col justify-between gap-4 ${r.active ? '' : 'opacity-65'}">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-sage-50 border border-sage-200 text-sage-800">
+                      <span>${cat.icon}</span> ${escapeHtml(cat.name)}
+                    </span>
+                    <span class="text-xs font-medium px-2 py-0.5 rounded-lg ${r.active ? 'bg-sage-100 text-sage-700' : 'bg-stone-200 text-stone-700'}">
+                      ${r.active ? 'Aktiv' : 'Pausiert'}
+                    </span>
+                  </div>
+                  <h3 class="text-base font-bold text-sage-900">${escapeHtml(r.title)}</h3>
+                  <p class="text-xs text-sage-600 mt-1">
+                    ${escapeHtml(r.timeOfDay)} · Ziel: ${r.goalPerWeek}x / Woche ${r.duration ? `· ${escapeHtml(r.duration)}` : ''}
+                  </p>
+                  ${r.note ? `<p class="text-xs text-sage-700 mt-2 bg-cream rounded-xl p-2.5 border border-sage-100">${escapeHtml(r.note)}</p>` : ''}
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-sage-100">
+                  <button data-toggle-active="${r.id}" class="px-3 py-1.5 rounded-xl border border-sage-200 text-xs font-medium text-sage-700 hover:bg-sage-50 cursor-pointer">
+                    ${r.active ? 'Pausieren' : 'Aktivieren'}
+                  </button>
+                  <button data-edit-routine="${r.id}" class="px-3 py-1.5 rounded-xl border border-sage-200 text-xs font-medium text-sage-900 hover:bg-sage-50 cursor-pointer">
+                    Bearbeiten
+                  </button>
+                  <button data-delete-routine="${r.id}" class="px-3 py-1.5 rounded-xl border border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer">
+                    Löschen
+                  </button>
+                </div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      function renderCategoriesTab() {
+        const container = document.getElementById('categoriesListContainer');
+        container.innerHTML = state.categories
+          .map((c) => {
+            const count = state.routines.filter((r) => r.categoryId === c.id).length;
+            return `
+              <div class="bg-paper rounded-2xl border border-sage-200 p-5 card-shadow flex items-center justify-between gap-3" style="border-top: 4px solid ${c.color};">
+                <div class="flex items-center gap-3">
+                  <span class="w-11 h-11 rounded-2xl bg-sage-50 border border-sage-200 flex items-center justify-center text-xl">${c.icon}</span>
+                  <div>
+                    <h3 class="text-sm font-bold text-sage-900">${escapeHtml(c.name)}</h3>
+                    <p class="text-xs text-sage-600">${count} Routine${count === 1 ? '' : 'n'}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button data-edit-category="${c.id}" class="px-3 py-1.5 rounded-xl border border-sage-200 text-xs font-medium text-sage-900 hover:bg-sage-50 cursor-pointer">
+                    Bearbeiten
+                  </button>
+                  ${
+                    state.categories.length > 1
+                      ? `<button data-delete-category="${c.id}" class="px-3 py-1.5 rounded-xl border border-rose-200 text-xs font-medium text-rose-700 hover:bg-rose-50 cursor-pointer">Löschen</button>`
+                      : ''
+                  }
+                </div>
+              </div>`;
+          })
+          .join('');
+      }
+
+      function renderReflectionTab(weekDates) {
+        const weekKey = toIsoDate(weekDates[0]);
+        const kw = getWeekNumber(weekDates[0]);
+        document.getElementById('reflectionWeekBadge').textContent = `KW ${kw} (ab ${weekDates[0].toLocaleDateString('de-DE')})`;
+
+        const entry = state.reflections[weekKey] || { good: '', blocker: '', adjust: '', proud: '' };
+        document.getElementById('reflGood').value = entry.good || '';
+        document.getElementById('reflBlocker').value = entry.blocker || '';
+        document.getElementById('reflAdjust').value = entry.adjust || '';
+        document.getElementById('reflProud').value = entry.proud || '';
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const active = btn.dataset.tab === ui.activeTab;
+          btn.className = `nav-tab px-4 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
+            active
+              ? 'bg-sage-600 text-white shadow-sm'
+              : 'bg-paper text-sage-700 border border-sage-200 hover:bg-sage-50'
+          }`;
+        });
+
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${ui.activeTab}`);
+        });
+      }
+
+      function render() {
+        const weekDates = getWeekDates(getCurrentMonday());
+        renderTabs();
+        renderKPIs(weekDates);
+        renderFilters();
+        renderOverview(weekDates);
+        renderRoutinesTab();
+        renderCategoriesTab();
+        renderReflectionTab(weekDates);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Modals
+      function openRoutineModal(routine = null) {
+        const select = document.getElementById('routineCategory');
+        select.innerHTML = state.categories
+          .map((c) => `<option value="${c.id}">${c.icon} ${escapeHtml(c.name)}</option>`)
+          .join('');
+
+        document.getElementById('routineModalTitle').textContent = routine ? 'Routine bearbeiten' : 'Neue Routine';
+        document.getElementById('routineId').value = routine ? routine.id : '';
+        document.getElementById('routineTitle').value = routine ? routine.title : '';
+        select.value = routine ? routine.categoryId : state.categories[0]?.id || '';
+        document.getElementById('routineTimeOfDay').value = routine ? routine.timeOfDay : 'Morgens';
+        document.getElementById('routineGoal').value = routine ? routine.goalPerWeek : 5;
+        document.getElementById('routineDuration').value = routine ? routine.duration : '5–10 Min.';
+        document.getElementById('routineNote').value = routine ? routine.note : '';
+
+        document.getElementById('routineModal').classList.remove('hidden');
+      }
+
+      function closeRoutineModal() {
+        document.getElementById('routineModal').classList.add('hidden');
+      }
+
+      function renderColorPalette(selectedColor) {
+        const container = document.getElementById('colorPalette');
+        document.getElementById('categoryColor').value = selectedColor;
+        container.innerHTML = PALETTE.map(
+          (hex) => `<button type="button" data-color="${hex}" class="w-6 h-6 rounded-full border-2 cursor-pointer ${
+            hex.toLowerCase() === selectedColor.toLowerCase() ? 'border-sage-900 scale-110' : 'border-white'
+          }" style="background-color:${hex};"></button>`
+        ).join('');
+      }
+
+      function openCategoryModal(category = null) {
+        document.getElementById('categoryModalTitle').textContent = category ? 'Kategorie bearbeiten' : 'Neue Kategorie';
+        document.getElementById('categoryId').value = category ? category.id : '';
+        document.getElementById('categoryName').value = category ? category.name : '';
+        document.getElementById('categoryIcon').value = category ? category.icon : '🌿';
+        renderColorPalette(category ? category.color : PALETTE[0]);
+        document.getElementById('categoryModal').classList.remove('hidden');
+      }
+
+      function closeCategoryModal() {
+        document.getElementById('categoryModal').classList.add('hidden');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.activeTab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        ui.weekOffset--;
+        render();
+      });
+      document.getElementById('thisWeekBtn').addEventListener('click', () => {
+        ui.weekOffset = 0;
+        render();
+      });
+      document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        ui.weekOffset++;
+        render();
+      });
+
+      document.querySelectorAll('.group-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ui.groupBy = btn.dataset.group;
+          render();
+        });
+      });
+
+      document.getElementById('categoryFilterChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cat-filter]');
+        if (!btn) return;
+        ui.categoryFilter = btn.dataset.catFilter;
+        render();
+      });
+
+      document.getElementById('timeFilterChips').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-time-filter]');
+        if (!btn) return;
+        ui.timeFilter = btn.dataset.timeFilter;
+        render();
+      });
+
+      document.getElementById('overviewGroupsContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-toggle-date]');
+        if (!btn) return;
+        toggleCheckin(btn.dataset.toggleDate, btn.dataset.toggleRoutine);
+      });
+
+      // Routinen-Aktionen
+      document.getElementById('openNewRoutineBtn').addEventListener('click', () => openRoutineModal());
+      document.getElementById('closeRoutineModalBtn').addEventListener('click', closeRoutineModal);
+      document.getElementById('cancelRoutineModalBtn').addEventListener('click', closeRoutineModal);
+
+      document.getElementById('routineForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('routineId').value;
+        const payload = {
+          title: document.getElementById('routineTitle').value.trim(),
+          categoryId: document.getElementById('routineCategory').value,
+          timeOfDay: document.getElementById('routineTimeOfDay').value,
+          goalPerWeek: Math.min(7, Math.max(1, Number(document.getElementById('routineGoal').value) || 1)),
+          duration: document.getElementById('routineDuration').value.trim(),
+          note: document.getElementById('routineNote').value.trim(),
+        };
+        if (!payload.title) return;
+
+        if (id) {
+          const idx = state.routines.findIndex((r) => r.id === id);
+          if (idx !== -1) state.routines[idx] = { ...state.routines[idx], ...payload };
+          showToast('Routine aktualisiert');
+        } else {
+          state.routines.push({
+            id: `r-${Date.now()}`,
+            ...payload,
+            active: true,
+          });
+          showToast('Neue Routine angelegt');
+        }
+        saveState();
+        closeRoutineModal();
+        render();
+      });
+
+      document.getElementById('routinesListContainer').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-routine]');
+        const toggleBtn = e.target.closest('[data-toggle-active]');
+        const delBtn = e.target.closest('[data-delete-routine]');
+
+        if (editBtn) {
+          const r = state.routines.find((item) => item.id === editBtn.dataset.editRoutine);
+          if (r) openRoutineModal(r);
+        } else if (toggleBtn) {
+          const r = state.routines.find((item) => item.id === toggleBtn.dataset.toggleActive);
+          if (r) {
+            r.active = !r.active;
+            saveState();
+            render();
+            showToast(r.active ? 'Routine aktiviert' : 'Routine pausiert');
+          }
+        } else if (delBtn) {
+          state.routines = state.routines.filter((item) => item.id !== delBtn.dataset.deleteRoutine);
+          saveState();
+          render();
+          showToast('Routine gelöscht');
+        }
+      });
+
+      // Kategorien-Aktionen
+      document.getElementById('openNewCategoryBtn').addEventListener('click', () => openCategoryModal());
+      document.getElementById('closeCategoryModalBtn').addEventListener('click', closeCategoryModal);
+      document.getElementById('cancelCategoryModalBtn').addEventListener('click', closeCategoryModal);
+
+      document.getElementById('colorPalette').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-color]');
+        if (!btn) return;
+        renderColorPalette(btn.dataset.color);
+      });
+
+      document.getElementById('categoryForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('categoryId').value;
+        const payload = {
+          name: document.getElementById('categoryName').value.trim(),
+          icon: document.getElementById('categoryIcon').value.trim() || '🌿',
+          color: document.getElementById('categoryColor').value || PALETTE[0],
+        };
+        if (!payload.name) return;
+
+        if (id) {
+          const idx = state.categories.findIndex((c) => c.id === id);
+          if (idx !== -1) state.categories[idx] = { ...state.categories[idx], ...payload };
+          showToast('Kategorie aktualisiert');
+        } else {
+          state.categories.push({ id: `cat-${Date.now()}`, ...payload });
+          showToast('Neue Kategorie angelegt');
+        }
+        saveState();
+        closeCategoryModal();
+        render();
+      });
+
+      document.getElementById('categoriesListContainer').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-category]');
+        const delBtn = e.target.closest('[data-delete-category]');
+
+        if (editBtn) {
+          const c = state.categories.find((item) => item.id === editBtn.dataset.editCategory);
+          if (c) openCategoryModal(c);
+        } else if (delBtn) {
+          const delId = delBtn.dataset.deleteCategory;
+          const fallbackId = state.categories.find((c) => c.id !== delId)?.id;
+          state.categories = state.categories.filter((c) => c.id !== delId);
+          if (fallbackId) {
+            state.routines.forEach((r) => {
+              if (r.categoryId === delId) r.categoryId = fallbackId;
+            });
+          }
+          if (ui.categoryFilter === delId) ui.categoryFilter = 'all';
+          saveState();
+          render();
+          showToast('Kategorie gelöscht');
+        }
+      });
+
+      // Reflexion Auto-Save
+      ['reflGood', 'reflBlocker', 'reflAdjust', 'reflProud'].forEach((fieldId) => {
+        document.getElementById(fieldId).addEventListener('input', () => {
+          const weekKey = toIsoDate(getCurrentMonday());
+          state.reflections[weekKey] = {
+            good: document.getElementById('reflGood').value,
+            blocker: document.getElementById('reflBlocker').value,
+            adjust: document.getElementById('reflAdjust').value,
+            proud: document.getElementById('reflProud').value,
+          };
+          saveState();
+        });
+      });
+
+      // Export, Import, Druck & Reset
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `routinen-backup-${toIsoDate(new Date())}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup exportiert');
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || ''));
+            if (!Array.isArray(data.categories) || !Array.isArray(data.routines)) {
+              showToast('Ungültiges Backup-Format.');
+              return;
+            }
+            state = {
+              categories: data.categories,
+              routines: data.routines,
+              checkins: data.checkins && typeof data.checkins === 'object' ? data.checkins : {},
+              reflections: data.reflections && typeof data.reflections === 'object' ? data.reflections : {},
+            };
+            saveState();
+            render();
+            showToast('Backup importiert');
+          } catch {
+            showToast('Fehler beim Lesen der JSON-Datei.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+      document.getElementById('resetDemoBtn').addEventListener('click', () => {
+        document.getElementById('resetConfirmBar').classList.remove('hidden');
+      });
+      document.getElementById('cancelResetBtn').addEventListener('click', () => {
+        document.getElementById('resetConfirmBar').classList.add('hidden');
+      });
+      document.getElementById('confirmResetBtn').addEventListener('click', () => {
+        state = structuredClone(DEFAULT_DATA);
+        ui.weekOffset = 0;
+        ui.categoryFilter = 'all';
+        ui.timeFilter = 'all';
+        saveState();
+        document.getElementById('resetConfirmBar').classList.add('hidden');
+        render();
+        showToast('Beispiel-Daten wiederhergestellt');
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html
